@@ -117,6 +117,52 @@ void main() {
       expect(ready.estimatedReadyTime, '2026-08-11T07:15:00Z');
     });
 
+    test('reads the unavailable reason from unavailability.message', () {
+      final unavailable = OrderingReadiness.fromJson(<String, Object?>{
+        'ready': false,
+        'fulfillmentMethod': 'delivery',
+        'unavailability': <String, Object?>{
+          'code': 'OUTSIDE_HOURS',
+          'message': 'Delivery is not available at this time',
+        },
+      });
+
+      expect(unavailable, isA<OrderingUnavailable>());
+      expect((unavailable as OrderingUnavailable).reason,
+          'Delivery is not available at this time');
+    });
+
+    test('prefers unavailability.message over reason when both are sent', () {
+      final unavailable = OrderingReadiness.fromJson(<String, Object?>{
+        'ready': false,
+        'fulfillmentMethod': 'takeout',
+        'reason': 'Old text.',
+        'unavailability': <String, Object?>{
+          'code': 'NOT_ENABLED',
+          'message': 'New text.',
+        },
+      }) as OrderingUnavailable;
+
+      expect(unavailable.reason, 'New text.');
+    });
+
+    test('decodes an unavailable answer that carries no reason text', () {
+      for (final json in <Map<String, Object?>>[
+        <String, Object?>{'ready': false, 'fulfillmentMethod': 'takeout'},
+        <String, Object?>{
+          'ready': false,
+          'fulfillmentMethod': 'takeout',
+          'unavailability': <String, Object?>{'code': 'NOT_ENABLED'},
+        },
+      ]) {
+        final unavailable = OrderingReadiness.fromJson(json);
+
+        expect(unavailable, isA<OrderingUnavailable>());
+        expect(unavailable.ready, isFalse);
+        expect((unavailable as OrderingUnavailable).reason, isNull);
+      }
+    });
+
     test('rejects unknown ordering readiness enum values safely', () {
       const rejected = 'secret_new_fulfillment';
 

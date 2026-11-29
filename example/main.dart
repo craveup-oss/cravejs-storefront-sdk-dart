@@ -29,7 +29,7 @@ Future<OrderingBootstrap> browseAndStartTakeout(
     fulfillmentMethod: FulfillmentMethod.takeout,
   );
   if (readiness case OrderingUnavailable(:final reason)) {
-    throw StateError(reason);
+    throw StateError(reason ?? 'Ordering is unavailable.');
   }
   final menu = await client.menus
       .getForLocation(locationId, channel: MenuChannel.online, menuOnly: true);

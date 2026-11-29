@@ -10,6 +10,9 @@ All notable changes to this package are documented here. This project follows
 - Add anonymous configured-food preview and capability/revision-backed cart dietary preferences.
 - Decode server nutrient, tray yield, contributions, source identity, warning, missing-fact and
   cart-summary evidence. Unknown values remain null; no client food evaluator is introduced.
+- `OrderingUnavailable.reason` is now nullable and reads the Storefront API's
+  `unavailability.message`, falling back to the earlier top-level `reason`; an unavailable answer
+  that carries neither still decodes, with a null reason.
 - Extend the bounded Dart manifest to 53 reviewed operations / 52 typed JSON methods. This is a
   subset of current S1 APIs, not complete catering API adoption or pub.dev release proof.
 
