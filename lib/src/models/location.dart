@@ -14,7 +14,7 @@ sealed class OrderingReadiness {
     if (!reader.boolean('ready')) {
       return OrderingUnavailable(
         fulfillmentMethod: fulfillmentMethod,
-        reason: reader.string('reason'),
+        reason: _decodeUnavailableReason(reader),
       );
     }
     return OrderingReady(
@@ -38,14 +38,16 @@ final class OrderingUnavailable extends OrderingReadiness {
   /// Creates an immutable unavailable response.
   const OrderingUnavailable({
     required super.fulfillmentMethod,
-    required this.reason,
+    this.reason,
   });
 
   @override
   bool get ready => false;
 
-  /// Customer-safe reason returned by the Storefront API.
-  final String reason;
+  /// Customer-safe reason returned by the Storefront API, or null when it sends none.
+  ///
+  /// Read from `unavailability.message`, falling back to the earlier top-level `reason` field.
+  final String? reason;
 }
 
 /// Ordering is available with an authoritative date and time.
@@ -74,6 +76,10 @@ final class OrderingReady extends OrderingReadiness {
   /// Optional ISO-8601 estimated-ready timestamp.
   final String? estimatedReadyTime;
 }
+
+String? _decodeUnavailableReason(JsonReader reader) =>
+    reader.nullableObject('unavailability')?.nullableString('message') ??
+    reader.nullableString('reason');
 
 FulfillmentMethod _decodeFulfillmentMethod(String value) => switch (value) {
       'takeout' => FulfillmentMethod.takeout,

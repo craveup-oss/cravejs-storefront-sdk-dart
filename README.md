@@ -82,7 +82,7 @@ Future<OrderingBootstrap> browseAndStartTakeout(
     fulfillmentMethod: FulfillmentMethod.takeout,
   );
   if (readiness case OrderingUnavailable(:final reason)) {
-    throw StateError(reason);
+    throw StateError(reason ?? 'Ordering is unavailable.');
   }
   final menu = await client.menus.getForLocation(locationId, channel: MenuChannel.online, menuOnly: true);
   final orderingSession = await client.orderingSessions.start(
@@ -127,7 +127,8 @@ unrelated origin.
 
 `locations.getOrderingReadiness()` is an anonymous, side-effect-free GET that defaults to takeout.
 Call it before displaying an ordering action. It returns `OrderingReady` with the authoritative
-timing or `OrderingUnavailable` with a customer-safe reason; it never creates a cart.
+timing or `OrderingUnavailable` with the customer-safe reason when the API sends one; it never
+creates a cart.
 
 ## Released menus and configured food
 
