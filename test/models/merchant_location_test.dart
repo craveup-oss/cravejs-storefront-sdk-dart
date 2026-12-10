@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crave_storefront_sdk/src/models/cart.dart';
 import 'package:crave_storefront_sdk/src/models/location.dart';
 import 'package:crave_storefront_sdk/src/models/merchant.dart';
 import 'package:test/test.dart';
@@ -87,6 +88,98 @@ void main() {
 
       expect(failure, isA<ArgumentError>());
       expect(failure.toString(), isNot(contains('$rejected')));
+    });
+
+    test('decodes both ordering readiness response variants', () {
+      final unavailable = OrderingReadiness.fromJson(<String, Object?>{
+        'ready': false,
+        'fulfillmentMethod': 'delivery',
+        'reason': 'Delivery is currently unavailable.',
+      });
+      final ready = OrderingReadiness.fromJson(<String, Object?>{
+        'ready': true,
+        'fulfillmentMethod': 'takeout',
+        'pickupType': 'ASAP',
+        'orderDate': '2026-08-11',
+        'orderTime': '12:15',
+        'estimatedReadyTime': '2026-08-11T07:15:00Z',
+      });
+
+      expect(unavailable, isA<OrderingUnavailable>());
+      expect(unavailable.fulfillmentMethod, FulfillmentMethod.delivery);
+      expect((unavailable as OrderingUnavailable).reason,
+          'Delivery is currently unavailable.');
+      expect(ready, isA<OrderingReady>());
+      expect(ready.fulfillmentMethod, FulfillmentMethod.takeout);
+      expect((ready as OrderingReady).pickupType, OrderTiming.asap);
+      expect(ready.orderDate, '2026-08-11');
+      expect(ready.orderTime, '12:15');
+      expect(ready.estimatedReadyTime, '2026-08-11T07:15:00Z');
+    });
+
+    test('reads the unavailable reason from unavailability.message', () {
+      final unavailable = OrderingReadiness.fromJson(<String, Object?>{
+        'ready': false,
+        'fulfillmentMethod': 'delivery',
+        'unavailability': <String, Object?>{
+          'code': 'OUTSIDE_HOURS',
+          'message': 'Delivery is not available at this time',
+        },
+      });
+
+      expect(unavailable, isA<OrderingUnavailable>());
+      expect((unavailable as OrderingUnavailable).reason,
+          'Delivery is not available at this time');
+    });
+
+    test('prefers unavailability.message over reason when both are sent', () {
+      final unavailable = OrderingReadiness.fromJson(<String, Object?>{
+        'ready': false,
+        'fulfillmentMethod': 'takeout',
+        'reason': 'Old text.',
+        'unavailability': <String, Object?>{
+          'code': 'NOT_ENABLED',
+          'message': 'New text.',
+        },
+      }) as OrderingUnavailable;
+
+      expect(unavailable.reason, 'New text.');
+    });
+
+    test('decodes an unavailable answer that carries no reason text', () {
+      for (final json in <Map<String, Object?>>[
+        <String, Object?>{'ready': false, 'fulfillmentMethod': 'takeout'},
+        <String, Object?>{
+          'ready': false,
+          'fulfillmentMethod': 'takeout',
+          'unavailability': <String, Object?>{'code': 'NOT_ENABLED'},
+        },
+      ]) {
+        final unavailable = OrderingReadiness.fromJson(json);
+
+        expect(unavailable, isA<OrderingUnavailable>());
+        expect(unavailable.ready, isFalse);
+        expect((unavailable as OrderingUnavailable).reason, isNull);
+      }
+    });
+
+    test('rejects unknown ordering readiness enum values safely', () {
+      const rejected = 'secret_new_fulfillment';
+
+      expect(
+        () => OrderingReadiness.fromJson(<String, Object?>{
+          'ready': false,
+          'fulfillmentMethod': rejected,
+          'reason': 'Unavailable.',
+        }),
+        throwsA(
+          isA<FormatException>().having(
+            (error) => error.message,
+            'message',
+            isNot(contains(rejected)),
+          ),
+        ),
+      );
     });
   });
 }
